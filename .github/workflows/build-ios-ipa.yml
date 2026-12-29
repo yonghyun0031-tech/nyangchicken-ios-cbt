@@ -1,0 +1,88 @@
+name: Build NyangChicken CBT iOS (.ipa)
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_url:
+        description: "GitHub Release URL for NyangChicken_CBT_v8_6_1_iOS_Xcode.zip"
+        required: false
+        default: ""
+      xcode_dir:
+        description: "Fallback folder path if committed directly with Git LFS"
+        required: false
+        default: "Builds/CBT_v8_6_1/iOS_Xcode"
+      ipa_name:
+        description: "Output IPA filename (without .ipa)"
+        required: true
+        default: "NyangChicken_CBT_v8_6_1_unsigned"
+
+jobs:
+  build-ios-unsigned-ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Prepare iOS Xcode project (from Release ZIP or repo folder)
+        run: |
+          if [ -n "${{ github.event.inputs.zip_url }}" ]; then
+            echo "Downloading iOS Xcode ZIP from Release URL..."
+            curl -L --fail -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+              -o "$RUNNER_TEMP/ios_xcode.zip" "${{ github.event.inputs.zip_url }}" \
+              || curl -L --fail -o "$RUNNER_TEMP/ios_xcode.zip" "${{ github.event.inputs.zip_url }}"
+            mkdir -p "$RUNNER_TEMP/ios_project"
+            unzip -q "$RUNNER_TEMP/ios_xcode.zip" -d "$RUNNER_TEMP/ios_project"
+            PROJ_DIR=$(dirname "$(find "$RUNNER_TEMP/ios_project" -name "Unity-iPhone.xcodeproj" | head -n 1)")
+          else
+            PROJ_DIR="$GITHUB_WORKSPACE/${{ github.event.inputs.xcode_dir || 'Builds/CBT_v8_6_1/iOS_Xcode' }}"
+          fi
+          echo "XCODE_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
+          echo "Using Xcode project dir: $PROJ_DIR"
+
+      - name: Fix executable permissions (Windows -> macOS)
+        run: |
+          cd "$XCODE_DIR"
+          chmod +x MapFileParser.sh process_symbols.sh process_symbols_il2cpp.sh usymtool usymtoolarm64 2>/dev/null || true
+          find Il2CppOutputProject -type f \( -name "*.sh" -o -name "il2cpp" -o -name "clang*" \) -exec chmod +x {} + 2>/dev/null || true
+
+      - name: Build Unity-iPhone (Release, Unsigned)
+        run: |
+          cd "$XCODE_DIR"
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO \
+            SYMROOT="$PWD/build_out" \
+            build
+
+      - name: Package Unsigned .ipa
+        run: |
+          IPA_NAME="${{ github.event.inputs.ipa_name || 'NyangChicken_CBT_v8_6_1_unsigned' }}"
+          APP_PATH=$(find "$XCODE_DIR/build_out/Release-iphoneos" -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: .app bundle not found!"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/ipa_stage/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa_stage/Payload/"
+          cd "$RUNNER_TEMP/ipa_stage"
+          zip -qry "$GITHUB_WORKSPACE/${IPA_NAME}.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/${IPA_NAME}.ipa"
+
+      - name: Upload .ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.inputs.ipa_name || 'NyangChicken_CBT_v8_6_1_unsigned' }}
+          path: "*.ipa"
+          retention-days: 14
