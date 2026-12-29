@@ -35,7 +35,18 @@ jobs:
               -o "$RUNNER_TEMP/ios_xcode.zip" "${{ github.event.inputs.zip_url }}" \
               || curl -L --fail -o "$RUNNER_TEMP/ios_xcode.zip" "${{ github.event.inputs.zip_url }}"
             mkdir -p "$RUNNER_TEMP/ios_project"
-            unzip -q "$RUNNER_TEMP/ios_xcode.zip" -d "$RUNNER_TEMP/ios_project"
+            python3 -c 'if 1:
+                import os, sys, zipfile
+                zpath, out = sys.argv[1], sys.argv[2]
+                with zipfile.ZipFile(zpath, "r") as zf:
+                    for info in zf.infolist():
+                        rel = info.filename.replace("\\", "/").lstrip("/")
+                        if not rel or rel.endswith("/"): continue
+                        dst = os.path.join(out, rel)
+                        os.makedirs(os.path.dirname(dst), exist_ok=True)
+                        with zf.open(info, "r") as src, open(dst, "wb") as f:
+                            f.write(src.read())
+            ' "$RUNNER_TEMP/ios_xcode.zip" "$RUNNER_TEMP/ios_project"
             PROJ_DIR=$(dirname "$(find "$RUNNER_TEMP/ios_project" -name "Unity-iPhone.xcodeproj" | head -n 1)")
           else
             PROJ_DIR="$GITHUB_WORKSPACE/${{ github.event.inputs.xcode_dir || 'Builds/CBT_v8_6_1/iOS_Xcode' }}"
