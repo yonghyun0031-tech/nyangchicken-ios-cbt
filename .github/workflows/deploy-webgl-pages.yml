@@ -1,0 +1,62 @@
+name: Deploy NyangChicken CBT WebGL to Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download WebGL parts from Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download v8.6.1-cbt \
+            --repo "${{ github.repository }}" \
+            --pattern "webgl_part*.bin" \
+            --dir .
+          cat webgl_part1.bin webgl_part2.bin webgl_part3.bin > webgl.zip
+          ls -lh webgl.zip
+
+      - name: Extract WebGL site (normalize Windows slashes)
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          out = "_site"
+          os.makedirs(out, exist_ok=True)
+          with zipfile.ZipFile("webgl.zip", "r") as z:
+              for info in z.infolist():
+                  rel = info.filename.replace("\\", "/").lstrip("/")
+                  if not rel or rel.endswith("/"):
+                      continue
+                  dst = os.path.join(out, rel)
+                  os.makedirs(os.path.dirname(dst), exist_ok=True)
+                  with z.open(info, "r") as src, open(dst, "wb") as f:
+                      f.write(src.read())
+          open(os.path.join(out, ".nojekyll"), "w").close()
+          print("Extracted files:", sum(len(fs) for _, _, fs in os.walk(out)))
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
