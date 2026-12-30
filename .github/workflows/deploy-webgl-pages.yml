@@ -19,6 +19,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download WebGL parts from Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -48,6 +51,7 @@ jobs:
           open(os.path.join(out, ".nojekyll"), "w").close()
           print("Extracted files:", sum(len(fs) for _, _, fs in os.walk(out)))
           PY
+          cp web/index.html _site/index.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
