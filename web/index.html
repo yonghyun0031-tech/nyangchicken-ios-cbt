@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="냥냥치킨">
+    <meta name="theme-color" content="#FFF4E4">
+    <title>냥냥치킨 CBT (v8.6.1)</title>
+    <link rel="icon" type="image/png" href="TemplateData/app_icon.png">
+    <link rel="apple-touch-icon" href="TemplateData/app_icon.png">
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        background: #2C1D16;
+        font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        touch-action: none;
+        overscroll-behavior: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 35%, #4A3024 0%, #241610 100%);
+      }
+      #unity-fullscreen-container {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+        background: #FFF6E8;
+        overflow: hidden;
+      }
+      @media (min-width: 768px) and (pointer: fine) {
+        #unity-fullscreen-container {
+          height: min(94dvh, 960px);
+          width: calc(min(94dvh, 960px) * 9 / 16);
+          border-radius: 28px;
+          box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 6px #4E3426;
+        }
+      }
+      #unity-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        background: #FFF6E8;
+      }
+      #loading-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 28px;
+        background: linear-gradient(180deg, #FFF8EC 0%, #FCEAD0 100%);
+        color: #4E3426;
+        z-index: 10;
+        transition: opacity 0.35s ease;
+      }
+      #loading-overlay.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .app-icon {
+        width: 120px;
+        height: 120px;
+        border-radius: 28px;
+        box-shadow: 0 12px 28px rgba(78, 52, 38, 0.22);
+        margin-bottom: 18px;
+        border: 3px solid #FFFFFF;
+      }
+      .title {
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+        margin: 0 0 6px 0;
+      }
+      .subtitle {
+        font-size: 13px;
+        font-weight: 600;
+        color: #8A6550;
+        margin: 0 0 24px 0;
+      }
+      .bar-wrap {
+        width: min(260px, 78%);
+        height: 16px;
+        background: #EAD8C0;
+        border-radius: 999px;
+        padding: 3px;
+        box-shadow: inset 0 1px 3px rgba(78, 52, 38, 0.18);
+      }
+      #progress-fill {
+        width: 4%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #FF9E44 0%, #FF6B57 100%);
+        transition: width 0.18s ease-out;
+      }
+      #progress-text {
+        margin-top: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #6E4A37;
+      }
+      .tip-box {
+        margin-top: 26px;
+        max-width: 300px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.78);
+        border: 1px solid #E8D5BC;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #6B4A38;
+        text-align: center;
+      }
+      #inapp-banner {
+        position: absolute;
+        top: max(12px, env(safe-area-inset-top));
+        left: 12px;
+        right: 12px;
+        z-index: 30;
+        display: none;
+        background: #FFFDF8;
+        border: 2px solid #FF8A3D;
+        border-radius: 16px;
+        padding: 14px 14px 12px;
+        box-shadow: 0 10px 28px rgba(78, 52, 38, 0.25);
+        color: #4E3426;
+      }
+      #inapp-banner .banner-head {
+        font-size: 14px;
+        font-weight: 800;
+        margin-bottom: 6px;
+      }
+      #inapp-banner .banner-desc {
+        font-size: 12px;
+        line-height: 1.45;
+        color: #6B4A38;
+        margin-bottom: 10px;
+      }
+      #inapp-banner .banner-actions {
+        display: flex;
+        gap: 8px;
+      }
+      #inapp-banner button {
+        flex: 1;
+        border: none;
+        border-radius: 10px;
+        padding: 9px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      #inapp-primary-btn {
+        background: #FF7A45;
+        color: #FFFFFF;
+      }
+      #inapp-close-btn {
+        background: #EFE2D0;
+        color: #6B4A38;
+      }
+      #unity-warning {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        z-index: 20;
+        display: none;
+        font-size: 12px;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div id="unity-fullscreen-container">
+        <canvas id="unity-canvas" tabindex="-1"></canvas>
+        <div id="inapp-banner">
+          <div class="banner-head">💾 세이브 안전 안내</div>
+          <div class="banner-desc" id="inapp-desc"></div>
+          <div class="banner-actions">
+            <button id="inapp-primary-btn" type="button">외부 브라우저로 열기</button>
+            <button id="inapp-close-btn" type="button">닫기</button>
+          </div>
+        </div>
+        <div id="loading-overlay">
+          <img class="app-icon" src="TemplateData/app_icon.png" alt="냥냥치킨 아이콘">
+          <h1 class="title">냥냥치킨</h1>
+          <p class="subtitle">3일 CBT 웹 체험판 · v8.6.1</p>
+          <div class="bar-wrap"><div id="progress-fill"></div></div>
+          <div id="progress-text">치킨 튀기는 중... 0%</div>
+          <div class="tip-box">
+            💡 첫 실행 시 게임 리소스를 불러오는 데 10~20초 정도 걸릴 수 있어요.<br>
+            아이폰 사파리 <b>공유(↑) → 홈 화면에 추가</b>를 누르면 앱처럼 즐길 수 있어요!
+          </div>
+        </div>
+        <div id="unity-warning"></div>
+      </div>
+    </div>
+
+    <script>
+      (function handleInAppBrowser() {
+        const ua = navigator.userAgent || "";
+        const isKakao = /KAKAOTALK/i.test(ua);
+        const isInApp = isKakao || /NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+        if (!isInApp) return;
+
+        const isAndroid = /Android/i.test(ua);
+        const isIOS = /iPhone|iPad|iPod/i.test(ua);
+        const url = window.location.href;
+        const banner = document.querySelector("#inapp-banner");
+        const desc = document.querySelector("#inapp-desc");
+        const primaryBtn = document.querySelector("#inapp-primary-btn");
+        const closeBtn = document.querySelector("#inapp-close-btn");
+
+        closeBtn.onclick = () => { banner.style.display = "none"; };
+
+        if (isAndroid) {
+          const openExternal = () => {
+            if (isKakao) {
+              window.location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(url);
+            } else {
+              const noProto = url.replace(/^https?:\/\//i, "");
+              window.location.href = "intent://" + noProto + "#Intent;scheme=https;package=com.android.chrome;end";
+            }
+          };
+          setTimeout(openExternal, 150);
+          desc.innerHTML = "카톡 안에서 플레이하면 세이브가 분리될 수 있어요.<br>자동 전환이 안 되면 아래 버튼으로 <b>Chrome</b>에서 열어주세요!";
+          primaryBtn.textContent = "Chrome으로 열기";
+          primaryBtn.onclick = openExternal;
+          banner.style.display = "block";
+        } else if (isIOS) {
+          desc.innerHTML = "카톡 안에서 플레이하면 세이브가 날아갈 수 있어요!<br>우측 하단 <b>⋯ → Safari로 열기</b> 후 플레이해 주세요.";
+          primaryBtn.textContent = "링크 복사 (Safari용)";
+          primaryBtn.onclick = () => {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(url).then(() => {
+                primaryBtn.textContent = "복사 완료! Safari에 붙여넣기";
+              }).catch(() => {
+                prompt("아래 링크를 복사해 Safari에서 열어주세요:", url);
+              });
+            } else {
+              prompt("아래 링크를 복사해 Safari에서 열어주세요:", url);
+            }
+          };
+          banner.style.display = "block";
+        }
+      })();
+
+      const canvas = document.querySelector("#unity-canvas");
+      const overlay = document.querySelector("#loading-overlay");
+      const progressFill = document.querySelector("#progress-fill");
+      const progressText = document.querySelector("#progress-text");
+      const warningBanner = document.querySelector("#unity-warning");
+
+      function unityShowBanner(msg, type) {
+        if (type !== "error") return;
+        warningBanner.style.display = "block";
+        const div = document.createElement("div");
+        div.textContent = msg;
+        div.style.cssText = "background:#D9483B;color:#fff;padding:10px 12px;font-weight:600;";
+        warningBanner.appendChild(div);
+      }
+
+      const v = "861c";
+      const buildUrl = "Build";
+      const loaderUrl = buildUrl + "/WebGL.loader.js?v=" + v;
+
+      const config = {
+        arguments: [],
+        dataUrl: buildUrl + "/WebGL.data.unityweb?v=" + v,
+        frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb?v=" + v,
+        codeUrl: buildUrl + "/WebGL.wasm.unityweb?v=" + v,
+        streamingAssetsUrl: "StreamingAssets",
+        fullscreenElementID: "unity-fullscreen-container",
+        companyName: "NyangStudio",
+        productName: "냥냥치킨",
+        productVersion: "0.8.6.1-fix2",
+        showBanner: unityShowBanner,
+        autoSyncPersistentDataPath: true,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      };
+
+      const script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          const pct = Math.min(100, Math.round(progress * 100));
+          progressFill.style.width = Math.max(4, pct) + "%";
+          progressText.textContent = pct < 90
+            ? `치킨 튀기는 중... ${pct}%`
+            : `가게 문 여는 중... ${pct}%`;
+        }).then(() => {
+          overlay.classList.add("hidden");
+          setTimeout(() => { overlay.style.display = "none"; }, 400);
+        }).catch((message) => {
+          progressText.textContent = "로딩 중 오류가 발생했어요. 새로고침해 주세요.";
+          unityShowBanner(String(message), "error");
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
