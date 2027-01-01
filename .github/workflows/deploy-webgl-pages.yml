@@ -22,15 +22,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download WebGL parts from Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # 웹 빌드는 webgl-build 브랜치에서 가져온다 (이전 빌드는 Release v8.6.1-cbt에 보관)
+      - name: Checkout WebGL build parts
+        uses: actions/checkout@v4
+        with:
+          ref: webgl-build
+          path: webgl-build
+
+      - name: Join WebGL parts
         run: |
-          gh release download v8.6.1-cbt \
-            --repo "${{ github.repository }}" \
-            --pattern "webgl_part*.bin" \
-            --dir .
-          cat webgl_part1.bin webgl_part2.bin webgl_part3.bin > webgl.zip
+          (cd webgl-build && sha256sum -c SHA256SUMS)
+          cat webgl-build/webgl_part1.bin webgl-build/webgl_part2.bin webgl-build/webgl_part3.bin > webgl.zip
           ls -lh webgl.zip
 
       - name: Extract WebGL site (normalize Windows slashes)
